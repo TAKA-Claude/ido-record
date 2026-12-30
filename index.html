@@ -107,7 +107,7 @@ main{padding:20px max(16px,4vw);max-width:640px;margin:auto}
 #done{background:var(--blue);color:#fff;border:0;width:100%;min-height:54px;font-weight:700;margin:20px 0 8px}</style>
 <div id="miss"></div>
 <h3>料金の目安</h3><table id="fee"></table>
-<p class="hint">要綱の別表（平成28年4月1日施行の版）で計算。加算は開始時刻で判定し、円未満は切り捨てています。最新の単価、加算の判定方法、端数の扱いは市に要確認。</p>
+<p class="hint">要綱の別表と付表（平成28年4月1日施行の版）で計算。早朝・夜間・深夜は開始時刻で判定し、加算した後の額を10円単位で四捨五入しています。時間帯をまたいだときの扱いは市に要確認。</p>
 <button id="done">この内容で完了</button><p id="msg" role="status"></p>
 </section></div>
 
@@ -155,7 +155,7 @@ main{padding:20px max(16px,4vw);max-width:640px;margin:auto}
 const $=i=>document.getElementById(i),qa=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),yen=n=>n.toLocaleString('ja-JP')+'円';
 const pad=n=>String(n).padStart(2,'0'),today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
-const VER='第9版 2026-12-30'; // 画面を直したら、ここの版と日付を必ず上げる
+const VER='第10版 2026-12-30'; // 画面を直したら、ここの版と日付を必ず上げる
 qa('.ver').forEach(e=>e.textContent=VER);
 const STEPS=['時間','支援','行き先','様子','確認'];
 // 見本の利用者：body=身体介護の区分、rate=利用者負担の割合(%)
@@ -182,11 +182,11 @@ const run=async(a,d,tok)=>{try{return await call(a,d,tok)}catch(x){if(x.code==='
 const setK=k=>{K=k;try{k?sessionStorage.setItem('ido-k',k):sessionStorage.removeItem('ido-k')}catch{}};
 const mins=t=>t?+t.slice(0,2)*60+ +t.slice(3):null;
 const num=v=>Math.max(0,Math.floor(+v||0));
-function base(m,b){if(m<=0)return 0;const f=b==='伴う'?[2300,4000,5800,820]:[800,1500,2250,750];return m<30?f[0]:m<60?f[1]:f[2]+Math.floor((m-60)/30)*f[3]}
+function base(m,b){if(m<20)return 0;const f=b==='伴う'?[2300,4000,5800,820]:[800,1500,2250,750];return m<30?f[0]:m<60?f[1]:f[2]+Math.floor((m-60)/30)*f[3]}
 const zone=t=>t>=1320||t<360?['深夜',50]:t<480?['早朝',25]:t>=1080?['夜間',25]:['なし',0];
 function calc(){const a=mins(S.start),z=mins(S.end),ok=a!==null&&z!==null&&z>a,m=ok?Math.max(0,z-a-num(S.off)):0,zn=a===null?['なし',0]:zone(a);
  let cross=false;if(ok)for(let t=a;t<z;t++)if(zone(t)[0]!==zn[0]){cross=true;break}
- const b=S.body?base(m,S.body):0,one=Math.floor(b*(100+zn[1])/100),n=S.staff==='2人'?2:1,tot=one*n,rate=USERS[S.user]?.rate??10;
+ const b=S.body?base(m,S.body):0,one=Math.floor((b*(100+zn[1])/100+5)/10)*10,n=S.staff==='2人'?2:1,tot=one*n,rate=USERS[S.user]?.rate??10;
  const paid=S.pays.reduce((x,p)=>x+num(p.y),0);return{a,z,ok,m,zn,cross,b,one,n,tot,rate,self:Math.floor(tot*rate/100),paid,rest:num(S.dep)-paid}}
 const hasWay=w=>S.legs.some(l=>l.way.includes(w));
 function missing(c){const r=[],add=(s,t)=>r.push([s,t]);
@@ -235,9 +235,9 @@ function upd(){const c=calc(),miss=missing(c);
  qa('[data-many]').forEach(g=>[...g.children].forEach(b=>b.setAttribute('aria-pressed',S[g.dataset.many].includes(b.dataset.v))));
  qa('[data-way]').forEach(b=>b.setAttribute('aria-pressed',S.legs[b.dataset.way].way.includes(b.dataset.v)));
  $('h2box').hidden=S.staff!=='2人';$('cbox').hidden=S.change!=='有';$('sigbox').hidden=S.signer==='サインできない';$('nosign').hidden=!$('sigbox').hidden;$('sigimg').hidden=!S.sig;if(S.sig)$('sigimg').src=S.sig;$('sigopen').textContent=S.sig?'サインをもらい直す':'サインをもらう';$('n-sig').textContent=S.sig&&S.sigFor!==sigKey()?'サインの後に内容が変わりました。もう一度サインをもらってください。':'';
- $('min').textContent=c.m+'分';const nx=c.m<30?30:(Math.floor(c.m/30)+1)*30;
+ $('min').textContent=c.m+'分';const nx=c.m<20?20:c.m<30?30:(Math.floor(c.m/30)+1)*30;
  $('feeline').textContent=c.m&&S.body?`料金の目安 ${yen(c.tot)}（次の料金区分は${nx}分から）`:'時刻と身体介護の区分を入れると、料金の目安が出ます';
- $('n-time').textContent=S.start&&S.end&&!c.ok?'終了が開始より後になるように直してください。日をまたぐ利用は原則対象外です（要綱 第3条）。':c.cross?'早朝・夜間・深夜の時間帯をまたいでいます。加算の付け方は市に要確認です。':'';
+ $('n-time').textContent=S.start&&S.end&&!c.ok?'終了が開始より後になるように直してください。日をまたぐ利用は原則対象外です（要綱 第3条）。':c.ok&&c.m<20?'20分未満の料金は、市の付表にありません。料金は0円で記録し、管理者が市に確かめます。':c.cross?'早朝・夜間・深夜の時間帯をまたいでいます。加算の付け方は市に要確認です。':'';
  $('n-care').textContent=S.body==='伴わない'&&S.care.some(x=>/トイレ|パット|オムツ|食事介助\/食事介助|移乗/.test(x))?'身体にふれる介助が選ばれていますが、区分は「身体介護を伴わない」です。支給決定の内容を確かめてください。':'';
  $('n-risk').textContent=[S.risk.includes('通院')&&'通院：介護給付費の通院介助が使える場合は、原則対象外です。',S.risk.includes('通勤・仕事')&&'通勤・仕事：経済活動の外出は、原則対象外です。',S.risk.includes('通年かつ長期')&&'通年かつ長期の外出は、原則対象外です。'].filter(Boolean).join(' ')+(S.risk.length?'（要綱 第3条第2項）':'');
  $('n-car').textContent=hasWay('福祉有償運送')?'乗車中を支援時間に入れてよいかは、市に要確認です。入れない場合は「時間」の画面で支援外時間に入れてください。運賃は一般社団法人の請求です。':'';
@@ -279,7 +279,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  else if(b.id==='addleg'){const l=leg();l.from=S.legs.at(-1)?.to||'';S.legs.push(l);lists()}else if(b.id==='addpay'){S.pays.push({t:'',y:''});lists()}
  else if(b.id==='sigopen')return openSig();else if(b.id==='sback')return $('sd').close();else if(b.id==='sigclr'){ink=[];return drawSig()}else if(b.id==='sok'){S.sig=cropSig();S.sigFor=sigKey();S.sigAt=String(Date.now());$('sd').close()}
  else if(b.id==='list')return openList();else if(b.id==='rback')return $('rd').close();else if(b.id==='menu'){$('mttl').textContent=`${WHO}（${UID}）`;return $('md').showModal()}else if(b.id==='mback')return $('md').close();else if(b.id==='mpw')return openPw(false);else if(b.id==='cback')return $('cd').close();else if(b.id==='mout')return logout();
- else if(b.id==='madm'||b.id==='kadm')return openAdmin();else if(b.id==='gback')return $('gd').close();else if(b.id==='aback')return closeAdmin();else if(d.tab)return tab(d.tab);else if(d.am)return acc(d.am,d.id,b);else if(d.arec)return openRec(d.arec,true);else if(d.apdf)return adminPdf(d.apdf,b);
+ else if(b.id==='madm'||b.id==='kadm')return openAdmin();else if(b.id==='gback')return $('gd').close();else if(b.id==='aback')return closeAdmin();else if(d.tab)return tab(d.tab);else if(d.am)return acc(d.am,d.id,b);else if(b.id==='bbill')return bill(b);else if(b.id==='bclose')return closeMonth(b);else if(d.arec)return openRec(d.arec,true);else if(d.apdf)return adminPdf(d.apdf,b);
  else if(b.id==='print'||b.id==='oprint')return printIt();
  else if(b.form&&['kf','cf','gf'].includes(b.form.id))return;else if(b.id==='osave'){$('od').close();return pdf()}else if(b.id==='oback')return $('od').close();else if(b.id==='onew'){$('od').close();return fresh()}else if(d.rec)return openRec(d.rec);else if(b.id==='prev')return go(S.step-1);else if(b.id==='next')return go(S.step+1);
  else if(b.id==='clear'&&G){if(b.textContent==='新しく入力'){b.textContent='本当に消す';setTimeout(()=>b.textContent='新しく入力',4000);return}b.textContent='新しく入力';return fresh()}
@@ -334,12 +334,16 @@ function showAdmin(){if(!$('ad').open)$('ad').showModal();if(!$('ym').value)$('y
 async function tab(t,keepPin){TAB=t;const al=$('al');qa('#atab button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));$('ymbox').hidden=t!=='month';$('n-ad').textContent='';if(!keepPin)$('newpw').textContent='';al.textContent='読み込み中…';
  try{if(t==='staff'){const l=await run('adminStaff',{},A);al.innerHTML='<p class="hint" style="margin:0 0 8px">社員の追加・停止は、スプレッドシートの「社員」シートで行います。</p>'+(l.map(a=>`<div><b>${esc(a.name)}</b>　社員番号 ${esc(a.emp)}<br><span class="hint">${a.lock?'ロック中':a.temp?'仮PIN（本人の設定待ち）':a.set?'PIN設定済み':'PINはまだありません'}${a.last?'　最終ログイン '+esc(a.last):''}</span><div class="chips"><button data-am="adminReset" data-id="${esc(a.emp)}">${a.set?'PINを強制解除（仮PINを発行）':'仮PINを発行'}</button>${a.lock?`<button data-am="adminUnlock" data-id="${esc(a.emp)}">ロック解除</button>`:''}</div></div>`).join('')||'社員がまだいません。')}
   else if(t==='rec'){const l=await run('list',{},A);al.innerHTML=l.map(r=>`<div><b>${esc(r.date)}　${esc(r.start)}〜${esc(r.end)}</b>　${esc(r.user)}<br><span class="hint">${esc(r.id)}　${esc(r.helper)}${+r.ver>1?'　'+(+r.ver)+'版':''}${r.chk?'　要確認あり':''}</span><div class="chips"><button data-arec="${esc(r.id)}">開いて直す</button>${r.pdf?`<button data-apdf="${esc(r.id)}">PDF</button>`:''}</div></div>`).join('')||'まだ記録がありません。'}
-  else{const l=await run('adminMonth',{ym:$('ym').value},A);al.innerHTML='<div class="scroll" style="border:0;overflow-x:auto"><table>'+l.map((r,i)=>'<tr>'+r.map(c=>`<${i?'td':'th'}>${esc(typeof c==='number'?c.toLocaleString('ja-JP'):c)}</${i?'td':'th'}>`).join('')+'</tr>').join('')+'</table></div><p class="hint">料金は仮の計算です。請求の前に、単価と加算を市に確認してください。</p>'}}
+  else{const r=await run('adminMonth',{ym:$('ym').value},A),l=r.table;al.innerHTML='<div class="scroll" style="border:0;overflow-x:auto"><table>'+l.map((r,i)=>'<tr>'+r.map(c=>`<${i?'td':'th'}>${esc(typeof c==='number'?c.toLocaleString('ja-JP'):c)}</${i?'td':'th'}>`).join('')+'</tr>').join('')+'</table></div>'+`<h3>請求の前に確かめること（${r.warn.length}件）</h3>${r.warn.map(w=>`<p class="note" style="margin:6px 0">${esc(w)}</p>`).join('')||'<p>ありません。</p>'}<div class="chips" style="margin-top:16px"><button id="bbill">市への請求書を作る</button><button id="bclose" data-open="${r.closed?1:''}">${r.closed?'この月の締めを解く':'この月を締める'}</button></div><p class="hint">${r.closed?'締めています。この月の記録は、だれも直せません。':'市へ出したら締めてください。締めると、この月の記録は直せなくなります。'}</p>`}}
  catch(x){al.textContent='';$('n-ad').textContent=em(x)}}
 $('ym').addEventListener('change',()=>tab('month'));
 async function acc(mode,id,b){if(!b.dataset.sure){const t=b.textContent;b.dataset.sure=1;b.textContent='もう一度押すと実行します';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent=t}},4000);return}
  b.disabled=true;$('n-ad').textContent=$('newpw').textContent='';try{const r=await run(mode,{emp:id},A);if(r.pin)$('newpw').innerHTML=`${esc(r.name)}さん（${esc(id)}）の仮PIN：<b>${esc(r.pin)}</b><br>前のPINは使えなくなりました。本人に直接伝えてください。この番号は、もう一度は出せません。`;await tab('staff',true);$('ad').scrollTop=0}catch(x){$('n-ad').textContent=em(x);b.disabled=false}}
-async function adminPdf(id,b){b.disabled=true;$('n-ad').textContent='';try{const t=atob(await run('pdf',{id},A)),u=URL.createObjectURL(new Blob([Uint8Array.from(t,c=>c.charCodeAt(0))],{type:'application/pdf'})),a=document.createElement('a');a.href=u;a.download=`サービス実施記録_${id}.pdf`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}catch(x){$('n-ad').textContent=em(x)}finally{b.disabled=false}}
+const saveB64=(b64,name)=>{const t=atob(b64),u=URL.createObjectURL(new Blob([Uint8Array.from(t,c=>c.charCodeAt(0))],{type:'application/pdf'})),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)};
+async function bill(b){b.disabled=true;b.textContent='作っています（1分ほどかかることがあります）…';$('n-ad').textContent='';try{const r=await run('adminBill',{ym:$('ym').value},A);saveB64(r.pdf,r.name+'.pdf');$('newpw').textContent=`${r.count}人分、請求額 ${yen(r.total)} の書類を作りました。PDFをこの端末に保存し、同じものをドライブのフォルダにも入れました。`;$('ad').scrollTop=0}catch(x){$('n-ad').textContent=em(x);$('ad').scrollTop=0}finally{b.disabled=false;b.textContent='市への請求書を作る'}}
+async function closeMonth(b){if(!b.dataset.sure){b.dataset.sure=1;const t=b.textContent;b.textContent='もう一度押すと実行します';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent=t}},4000);return}
+ b.disabled=true;try{await run('adminClose',{ym:$('ym').value,open:!!b.dataset.open},A);await tab('month')}catch(x){$('n-ad').textContent=em(x);b.disabled=false}}
+async function adminPdf(id,b){b.disabled=true;$('n-ad').textContent='';try{saveB64(await run('pdf',{id},A),`サービス実施記録_${id}.pdf`)}catch(x){$('n-ad').textContent=em(x)}finally{b.disabled=false}}
 const printIt=()=>{if($('od').open)$('od').close();S.step=4;upd();requestAnimationFrame(()=>window.print())};
 const start=d=>{S=d?.legs?{...blank(),...d}:sample();if(!S.user)$('clear').textContent='見本に戻す';fill()};
 if(G)boot();else window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
