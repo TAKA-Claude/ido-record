@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-title" content="移動支援記録">
+<link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
+<title>移動支援 実施記録</title>
+<meta name="claude:search" content="移動支援のサービス実施記録をスマホで入力する画面の試作です。時間、支援内容、行き先、お金、様子、サインを5つの画面で入力し、A4横1枚の様式で確認し、PDFにできます。青い見出しの帳票風で、見本データだけを使い、保存はしません。サービス提供記録、介助記録、日報アプリの試作。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10151f);--ink:light-dark(#152033,#eaf0fa);--sub:light-dark(#53607a,#a9b6cd);--line:light-dark(#c3cde0,#3a475f);--blue:light-dark(#2b5ba6,#2f62b3);--soft:light-dark(#e6edf8,#1d2940);--peach:light-dark(#fbe3cc,#4a3421);--warn:light-dark(#a8330f,#ffab8a);--link:light-dark(#2b5ba6,#9cc0ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "BIZ UDPGothic","Hiragino Sans",Meiryo,sans-serif;overflow-x:clip;padding-bottom:96px}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{width:100%;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+textarea{min-height:110px;display:block}
+button{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer}
+:focus-visible{outline:3px solid #f08a3c;outline-offset:2px}
+h2{font-size:22px;line-height:1.3;margin:0 0 16px}h3{font-size:16px;margin:24px 0 8px}
+label{display:block;font-size:14px;color:var(--sub)}label>input,label>select,label>textarea{color:var(--ink);font-size:16px;margin-top:4px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
+.note{color:var(--warn);margin:10px 0 0;font-size:15px}.note:empty{display:none}
+.hint{color:var(--sub);font-size:14px;margin:8px 0 0}
+.mic{display:block;color:var(--link);font-weight:700}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{background:var(--blue);color:#fff;padding:14px max(16px,4vw)}
+header h1{font-size:22px;line-height:1.3;margin:0}
+header p{margin:4px 0 0;font-size:14px}
+#top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+#hb{flex:none;display:flex;gap:8px}#hb button{background:transparent;color:#fff;border-color:#fff;font-size:14px;padding-inline:10px}
+#steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:sticky;top:0;z-index:3;background:var(--soft)}
+#steps button{border:0;border-radius:0;background:none;padding:6px 2px;min-height:52px;font-size:14px;border-bottom:4px solid transparent}
+#steps button[aria-current=step]{border-color:var(--blue);font-weight:700;background:var(--bg)}
+main{padding:20px max(16px,4vw);max-width:640px;margin:auto}
+@media(min-width:1180px){main{max-width:1500px;display:grid;grid-template-columns:minmax(0,460px) minmax(0,1fr);gap:40px;align-items:start}#paper{display:block!important;position:sticky;top:72px}}
+</style>
+<header><div id="top"><h1>サービス実施記録</h1><span id="hb"><button id="list" hidden>記録を見る</button><button id="menu" hidden>メニュー</button><button id="clear">空にして入力</button></span></div>
+<p id="hp" role="status">株式会社ともなり　各務原支所｜試作版（中身はすべて見本。保存はされません）</p></header>
+<nav id="steps" aria-label="入力の順番"></nav>
+<main><div id="form">
+
+<section><h2>いつ・だれを</h2>
+<div class="two"><label>利用者（番号で選ぶ）<select id="user" data-k="user"></select></label>
+<label>介助者<select id="helper" data-k="helper"></select></label></div>
+<h3>市の対象外かもしれない外出（当てはまるときだけ）</h3><p class="hint" style="margin:0 0 8px">普通の外出なら、押さずに次へ進んでください。途中で行き先が変わったときも、当てはまれば選びます。</p><div class="chips" data-many="risk"></div>
+<p class="note" id="n-risk" role="status"></p>
+<h3>実施日と時刻</h3>
+<label>実施日<input type="date" id="date" data-k="date"></label>
+<style>.now{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;margin-top:12px}.now button{min-height:48px;background:var(--blue);color:#fff;border:0;font-weight:700}
+#time{background:var(--soft);border-radius:8px;padding:14px 16px;margin-top:16px}#time b{font-size:34px;line-height:1.1}</style>
+<div class="now"><label>開始<input type="time" id="start" data-k="start"></label><button data-now="start">今 開始</button></div>
+<div class="now"><label>終了<input type="time" id="end" data-k="end"></label><button data-now="end">今 終了</button></div>
+<label style="margin-top:12px">支援外時間（分）<input type="number" inputmode="numeric" min="0" id="off" data-k="off"></label>
+<div id="time">支援時間　<b id="min"></b><div id="feeline" class="hint"></div></div>
+<p class="note" id="n-time" role="status"></p>
+<h3>身体介護の区分</h3><div class="chips" data-one="body"></div>
+<p class="hint">利用者を選ぶと自動で入ります。その日に介護をしたかではなく、日常生活で身体介護が必要な方かで決まります（要綱 別表 備考1）。</p>
+<h3>従事者の人数</h3><div class="chips" data-one="staff"></div>
+<label id="h2box" style="margin-top:12px">2人目の介助者<select id="helper2" data-k="helper2"></select></label>
+<h3>予定変更</h3><div class="chips" data-one="change"></div>
+<label id="cbox" style="margin-top:12px">変更の内容<input id="changeText" data-k="changeText"></label>
+</section>
+
+<section><h2>支援内容と目的</h2><div id="care"></div>
+<label style="margin-top:20px">支援のその他<input id="careOther" data-k="careOther"></label>
+<p class="note" id="n-care" role="status"></p>
+<h3>目的</h3><div class="chips" data-many="purpose"></div>
+<div class="two" style="margin-top:12px"><label>その他 1<input id="p1" data-k="p1"></label><label>その他 2<input id="p2" data-k="p2"></label></div>
+</section>
+
+<section><h2>行き先とお金</h2>
+<style>.leg{border-top:2px solid var(--blue);padding:12px 0 20px}.leg>div:first-child{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.leg label{margin-top:10px}
+.pay{display:grid;grid-template-columns:minmax(0,1fr) 7em 44px;gap:8px;margin-bottom:8px}.pay button{padding:0}
+#money{background:var(--peach);border-radius:8px;padding:16px;margin-top:8px}#chg{display:flex;justify-content:space-between;align-items:baseline;margin-top:12px}#chg b{font-size:30px}
+#photos{display:flex;gap:8px;flex-wrap:wrap}#photos img{width:88px;height:88px;object-fit:cover;border-radius:8px;margin-top:8px}</style>
+<div id="legs"></div><button id="addleg">＋ 移動を足す（4つまで）</button>
+<p class="note" id="n-car" role="status"></p>
+<h3>お金</h3><div id="money"><label>預り金（円）<input type="number" inputmode="numeric" min="0" id="dep" data-k="dep"></label>
+<h3>支払ったもの</h3><div id="pays"></div><button id="addpay">＋ 支払いを足す</button>
+<div id="chg"><span id="paid"></span><span>お釣り <b id="change"></b></span></div></div>
+<p class="note" id="n-money" role="status"></p>
+<label style="margin-top:16px">レシートの写真<input type="file" id="photo" accept="image/*" multiple></label><div id="photos"></div>
+</section>
+
+<section><h2>様子とサイン</h2>
+<h3>よく使う文（押すと下に入ります）</h3><div class="chips" id="tpl"></div>
+<label style="margin-top:16px">記録（様子など）<span class="mic">キーボードのマイクを押すと、声で入力できます</span><textarea id="log" data-k="log"></textarea></label>
+<label style="margin-top:12px">その他<span class="mic">キーボードのマイクを押すと、声で入力できます</span><input id="etc" data-k="etc"></label>
+<h3>確認した方</h3><div class="chips" data-one="signer"></div>
+<div id="sigbox"><style>#sigopen{background:var(--blue);color:#fff;border:0;font-weight:700;min-height:54px;width:100%;margin-top:12px}#sigimg{display:block;height:90px;max-width:100%;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:12px}</style>
+<img id="sigimg" alt="いただいたサイン"><button id="sigopen">サインをもらう</button><p class="note" id="n-sig" role="status"></p></div>
+<label id="nosign" style="margin-top:12px">サインできない理由<input id="noreason" data-k="noreason"></label>
+</section>
+
+<section><h2>確認して完了</h2>
+<style>#miss{display:grid;gap:8px}#miss button{text-align:start;color:var(--warn);border-color:var(--warn)}
+#fee{width:100%;border-collapse:collapse;margin-top:8px}#fee td{padding:8px 0;border-bottom:1px solid var(--line)}#fee td+td{text-align:end}#fee tr:last-child{font-weight:700}
+#done{background:var(--blue);color:#fff;border:0;width:100%;min-height:54px;font-weight:700;margin:20px 0 8px}</style>
+<div id="miss"></div>
+<h3>料金の目安</h3><table id="fee"></table>
+<p class="hint">要綱の別表（平成28年4月1日施行の版）で計算。加算は開始時刻で判定し、円未満は切り捨てています。最新の単価、加算の判定方法、端数の扱いは市に要確認。</p>
+<button id="done">この内容で完了</button><p id="msg" role="status"></p>
+</section></div>
+
+<div id="paper" hidden>
+<style>#paper h2{margin-top:8px}#tools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}#pdf{background:var(--blue);color:#fff;border:0;font-weight:700}
+#sheet{overflow:auto;background:#fff;border:1px solid var(--line)}#fit{overflow:hidden}
+/* A4横 297×210mm。余白：左25mm（綴じ代）、ほか8mm */
+.a4{width:297mm;height:210mm;padding:8mm 8mm 8mm 25mm;background:#fff;color:#111;color-scheme:light;font-size:3.5mm;line-height:1.35;transform-origin:0 0;overflow:hidden}
+.a4 table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:-.25mm}
+.a4 td,.a4 th{border:.25mm solid #333;padding:.4mm 2mm;font-weight:400;text-align:start;overflow-wrap:anywhere;vertical-align:middle}
+.a4 th{background:#dfe2f0;text-align:center;padding-inline:.5mm}.a4 .b{background:#3f6db3;color:#fff;font-weight:700}.a4 .o{background:#f6d9bd;font-weight:700}.a4 .r{text-align:end}
+.a4 .t{font-size:5mm;letter-spacing:.8em}.a4 .k{color:#444;font-size:.86em;margin-inline-end:3mm}.a4 .c{white-space:nowrap;display:inline-block;margin-inline-end:2.4mm}.a4 img{height:12mm;max-width:150mm;object-fit:contain;display:block}
+@page{size:A4 landscape;margin:0}
+@media print{body{padding:0}dialog,header,#steps,#form,#bar,#paper>h2,#paper>p,#tools{display:none!important}main{display:block;padding:0;margin:0;max-width:none}#paper{display:block!important;position:static!important}#sheet{border:0;overflow:hidden}#fit{width:297mm!important;height:209.9mm!important}.a4{transform:none!important;height:209.9mm;print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style>
+<h2>A4横での仕上がり</h2><p class="hint">1件がA4横1枚に収まります。左はパンチ穴のために25mm空けています。</p>
+<div id="tools"><button id="pdf">A4のPDFを作る</button><button id="print" hidden>印刷する</button><button id="zoom">大きく見る</button></div><p class="hint" id="pmsg" role="status"></p>
+<p class="note" id="n-fit" role="status"></p>
+<div id="sheet" tabindex="0" aria-label="A4横の様式"><div id="fit"></div></div></div>
+</main>
+<style>#bar{position:fixed;inset:auto 0 0;z-index:4;background:var(--bg);border-top:1px solid var(--line);padding:10px max(16px,4vw) calc(10px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;text-align:center}
+#bar button{min-height:50px;min-width:84px}#next{background:var(--blue);color:#fff;border:0;font-weight:700}#bar button:disabled{opacity:.35}#sum{font-size:14px;line-height:1.4}</style>
+<style>dialog{border:0;padding:16px max(16px,4vw);background:var(--bg);color:var(--ink);width:100%;max-width:none;height:100%;max-height:none;margin:0}
+#sd[open]{display:grid;grid-template-rows:auto minmax(150px,1fr) auto;gap:12px}#sd h2{margin-bottom:8px}
+#sinfo{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px}#sinfo dt{color:var(--sub)}#sinfo dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+#pad{position:relative;border:3px solid var(--blue);border-radius:8px;background:#fff;min-height:150px}#sig{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#pad span{position:absolute;inset:auto 0 12%;margin:0 8%;border-top:1px solid #888;color:#555;font-size:14px;pointer-events:none;padding-top:4px}
+#sbtn{display:grid;grid-template-columns:1fr 1fr 2fr;gap:8px}#sbtn button{min-height:54px}#sok{background:var(--blue);color:#fff;border:0;font-weight:700}#sok:disabled{opacity:.35}
+@media(orientation:landscape) and (max-height:520px){#sd[open]{grid-template:minmax(0,1fr) auto/minmax(0,2fr) minmax(0,3fr)}#sd>div:first-child{overflow:auto}#sbtn{grid-column:1/-1}}
+#od[open]{display:grid;align-content:center;gap:12px;text-align:center}#od h2{font-size:32px;margin:0}#od p{margin:0 0 12px}#od button,#od a{display:grid;place-items:center;min-height:56px;border:1px solid var(--line);border-radius:8px;color:inherit;text-decoration:none}#od #onew{background:var(--blue);color:#fff;border:0;font-weight:700}#done:disabled{opacity:.45;cursor:default}
+#od button[hidden]{display:none}
+#rl button{display:block;width:100%;text-align:start;margin-bottom:8px}</style>
+<dialog id="sd" aria-labelledby="sttl"><div><h2 id="sttl">内容をお確かめのうえ、サインをお願いします</h2><dl id="sinfo"></dl></div><div id="pad"><canvas id="sig" aria-label="サインの枠"></canvas><span>ここに指でお名前を書いてください</span></div><div id="sbtn"><button id="sback">戻る</button><button id="sigclr">消す</button><button id="sok">これで決定</button></div></dialog>
+<style>.lg[open]{display:grid;align-content:safe center;justify-items:center;gap:14px;overflow:auto}#al table{width:100%;border-collapse:collapse;font-size:14px}#al th,#al td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:end}#al tr>:first-child{text-align:start}.lg>*{width:100%;max-width:400px;margin:0}.lg form{display:grid;gap:14px}.lg button{min-height:52px}.lg .go{background:var(--blue);color:#fff;border:0;font-weight:700}.lg button:disabled{opacity:.45}
+#al>div{border-top:1px solid var(--line);padding:12px 0}#al .chips{margin-top:8px}#al button{min-height:44px}#newpw{background:var(--peach);border-radius:8px;padding:14px;overflow-wrap:anywhere;user-select:text}#newpw:empty{display:none}#newpw b{font-size:22px}</style>
+<dialog id="kd" class="lg" aria-labelledby="kttl"><h2 id="kttl">移動支援 実施記録</h2><form id="kf"><label>社員番号（3桁）<input id="lid" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="例：001"></label><label>PIN（4桁）<input id="lpw" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label><button id="kok" class="go">ログイン</button></form><p class="note" id="n-pin" role="status"></p><p class="hint">PINを5回続けて間違えるとロックされ、管理者に通知されます。忘れたときは、管理者に仮PINを発行してもらってください。</p><button id="kadm">管理者メニュー</button></dialog>
+<dialog id="cd" class="lg" aria-labelledby="cttl"><h2 id="cttl"></h2><p class="hint" id="cexp"></p><form id="cf"><label id="cobox">今のPIN（4桁）<input id="copw" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label><label>新しいPIN（4桁）<input id="cnpw" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label><label>新しいPIN（もう一度）<input id="crpw" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label><button id="cok" class="go">決める</button></form><button id="cback">戻る</button><p class="note" id="n-cd" role="status"></p></dialog>
+<dialog id="md" class="lg" aria-labelledby="mttl"><h2 id="mttl"></h2><button id="mpw">PINを変える</button><button id="madm">管理者メニュー</button><button id="mout">ログアウト</button><button id="mback">閉じる</button></dialog>
+<dialog id="gd" class="lg" aria-labelledby="gttl"><h2 id="gttl">管理者メニュー</h2><form id="gf"><label>管理者PIN（6桁）<input id="gpw" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label><button id="gok" class="go">開く</button></form><p class="note" id="n-gd" role="status"></p><button id="gback">戻る</button></dialog>
+<dialog id="ad" class="lg" aria-labelledby="attl"><h2 id="attl">管理者メニュー</h2><div class="chips" id="atab"><button data-tab="staff">社員とPIN</button><button data-tab="rec">全員の記録</button><button data-tab="month">月次集計</button></div><p id="newpw" role="status"></p><p class="note" id="n-ad" role="status"></p><label id="ymbox">集計する月<input type="month" id="ym"></label><div id="al"></div><button id="aback">管理者メニューを閉じる</button></dialog>
+<dialog id="od" aria-labelledby="ottl"><h2 id="ottl">保存しました</h2><p id="otxt"></p><button id="osave">PDFをこの端末に保存</button><button id="oprint">印刷する</button><button id="onew">次の記録を入力する</button><button id="oback">閉じる</button></dialog>
+<dialog id="rd" aria-labelledby="rttl"><h2 id="rttl">最近の記録</h2><p class="hint">押すと開いて直せます。直す前の記録も残ります。</p><div id="rl" style="margin:16px 0"></div><button id="rback">閉じる</button></dialog>
+<div id="bar"><button id="prev">戻る</button><div id="sum"></div><button id="next">次へ</button></div>
+
+<script>{
+const $=i=>document.getElementById(i),qa=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),yen=n=>n.toLocaleString('ja-JP')+'円';
+const pad=n=>String(n).padStart(2,'0'),today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const STEPS=['時間','支援','行き先','様子','確認'];
+// 見本の利用者：body=身体介護の区分、rate=利用者負担の割合(%)
+const USERS={'見本-001':{body:'伴わない',rate:10},'見本-002':{body:'伴う',rate:10},'見本-003':{body:'伴わない',rate:0}};
+const HELPERS=['見本 介助者A','見本 介助者B'];
+const CARE={'排泄介助':['見守り','トイレ介助','パット交換','オムツ交換'],'食事介助':['食事介助','水分補給','見守り'],'移動':['移乗支援','座位支援','歩行支援','交通機関利用補助','見守り'],'服薬':['服薬準備','服薬確認'],'買物・外出':['支払い','チケットの購入','諸手続き']};
+const OPT={body:['伴わない','伴う'],staff:['1人','2人'],change:['無','有'],signer:['ご本人','ご家族','サインできない'],purpose:['官公署','買い物','余暇活動','社会参加'],risk:['通院','通勤・仕事','通年かつ長期']};
+const WAY=['徒歩','電車','バス','タクシー','福祉有償運送','その他'];
+const TPL=['体調に変わりはありませんでした。','楽しそうに過ごされていました。','歩行は安定していました。','途中で休憩を取りました。','水分を取られました。','疲れた様子が見られました。'];
+const leg=()=>({from:'',via:'',to:'',stay:'',s:'',e:'',way:[]});
+const blank=()=>({step:0,user:'',helper:'',helper2:'',date:today(),start:'',end:'',off:'0',body:'',staff:'1人',change:'無',changeText:'',care:[],careOther:'',purpose:[],p1:'',p2:'',risk:[],legs:[leg()],dep:'',pays:[{t:'',y:''}],log:'',etc:'',signer:'ご本人',noreason:'',sig:'',sigFor:'',sigAt:'',byAdmin:false,id:'',ver:0,token:Date.now().toString(36)+Math.random().toString(36).slice(2,10)});
+const sample=()=>({...blank(),user:'見本-001',helper:HELPERS[0],start:'10:00',end:'11:25',body:'伴わない',care:['食事介助/水分補給','移動/歩行支援','移動/見守り','買物・外出/支払い'],purpose:['買い物'],
+legs:[{from:'自宅',via:'',to:'スーパー',stay:'スーパー',s:'10:15',e:'11:05',way:['徒歩']},{from:'スーパー',via:'',to:'自宅',stay:'',s:'',e:'',way:['徒歩']}],dep:'5000',pays:[{t:'食料品',y:'2380'}],log:'体調に変わりはありませんでした。歩行は安定していました。'});
+let S,photos=[];
+const GAS_URL='https://script.google.com/macros/s/AKfycby5nI1WFZDY3LU-KWf8M9BbsFcuFZtKKb1bxNCsdbEg6JCmpHL_QRLMCMVNpIn1MooH/exec';
+const G=/\.github\.io$/.test(location.hostname)||window.TEST,DK='ido-draft-'; // G：本番（GitHubで開いたとき）。それ以外は見本だけの試作
+let K='',A='',UID=''; // K：社員のログインの印、A：管理者の印（画面を閉じると消える）
+const em=x=>String(x?.message||x);
+// PINや印はURLに載せず、すべてPOSTで送る
+async function call(action,data,tok,opt){let j;try{const r=await fetch(GAS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,token:tok??K,data:data||{}}),...opt});j=await r.json()}catch{throw new Error('通信できませんでした。電波の良い場所で、もう一度押してください')}
+ if(!j.ok)throw Object.assign(new Error(j.message),{code:j.code});return j.data}
+// ログインが切れたら、入力を残したままログイン画面を出す
+const run=async(a,d,tok)=>{try{return await call(a,d,tok)}catch(x){if(x.code==='LOGIN'){setK('');login(em(x))}else if(x.code==='CHANGE')openPw(true);else if(x.code==='ADMIN'){A='';if($('ad').open)$('ad').close();openAdmin(em(x))}throw x}};
+const setK=k=>{K=k;try{k?sessionStorage.setItem('ido-k',k):sessionStorage.removeItem('ido-k')}catch{}};
+const mins=t=>t?+t.slice(0,2)*60+ +t.slice(3):null;
+const num=v=>Math.max(0,Math.floor(+v||0));
+function base(m,b){if(m<=0)return 0;const f=b==='伴う'?[2300,4000,5800,820]:[800,1500,2250,750];return m<30?f[0]:m<60?f[1]:f[2]+Math.floor((m-60)/30)*f[3]}
+const zone=t=>t>=1320||t<360?['深夜',50]:t<480?['早朝',25]:t>=1080?['夜間',25]:['なし',0];
+function calc(){const a=mins(S.start),z=mins(S.end),ok=a!==null&&z!==null&&z>a,m=ok?Math.max(0,z-a-num(S.off)):0,zn=a===null?['なし',0]:zone(a);
+ let cross=false;if(ok)for(let t=a;t<z;t++)if(zone(t)[0]!==zn[0]){cross=true;break}
+ const b=S.body?base(m,S.body):0,one=Math.floor(b*(100+zn[1])/100),n=S.staff==='2人'?2:1,tot=one*n,rate=USERS[S.user]?.rate??10;
+ const paid=S.pays.reduce((x,p)=>x+num(p.y),0);return{a,z,ok,m,zn,cross,b,one,n,tot,rate,self:Math.floor(tot*rate/100),paid,rest:num(S.dep)-paid}}
+const hasWay=w=>S.legs.some(l=>l.way.includes(w));
+function missing(c){const r=[],add=(s,t)=>r.push([s,t]);
+ if(!S.user)add(0,'利用者を選んでください');if(!S.helper)add(0,'介助者を選んでください');if(!S.date)add(0,'実施日を入れてください');
+ if(!c.ok)add(0,'開始・終了の時刻を確かめてください');else if(!c.m)add(0,'支援外時間が長すぎます');if(!S.body)add(0,'身体介護の区分を選んでください');
+ if(S.staff==='2人'&&(!S.helper2||S.helper2===S.helper))add(0,'2人目の介助者を選んでください');if(S.change==='有'&&!S.changeText.trim())add(0,'予定変更の内容を入れてください');
+ if(!S.care.length&&!S.careOther.trim())add(1,'支援内容を選んでください');if(!S.purpose.length&&!S.p1.trim()&&!S.p2.trim())add(1,'目的を選んでください');
+ if(S.legs.some(l=>!l.from.trim()||!l.to.trim()||!l.way.length))add(2,'出発・到着・移動手段を入れてください');if(c.rest<0)add(2,'支払金が預り金より多くなっています');
+ if(!S.log.trim())add(3,'様子を入れてください');if(S.signer==='サインできない'?!S.noreason.trim():!S.sig)add(3,S.signer==='サインできない'?'サインできない理由を入れてください':'確認サインをもらってください');else if(S.signer!=='サインできない'&&S.sigFor!==sigKey())add(3,'サインの後に内容が変わりました。もう一度サインをもらってください');return r}
+function sheet(c){const ck=(on,t)=>`<span class="c">${on?'☑':'☐'}${t}</span>`,e=esc,d=S.date?new Date(S.date+'T00:00'):null,ds=d?`${d.getFullYear()}年 ${d.getMonth()+1}月 ${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`:'　　　年　　月　　日（　）';
+ const h=x=>`style="height:${x}mm"`,keys=Object.keys(CARE),row=(k,i)=>`<tr ${h(8.5)}>${i?'':'<th class="b" rowspan="6">支援内容</th>'}<th>${k}</th><td>${k==='その他'?e(S.careOther):CARE[k].map(o=>ck(S.care.includes(k+'/'+o),o)).join('')}</td>${[
+ `<th class="b" rowspan="3">目的</th><td>${OPT.purpose.map(o=>ck(S.purpose.includes(o),o)).join('')}</td>`,`<td>${ck(S.p1,'その他 1')}（${e(S.p1)}）</td>`,`<td>${ck(S.p2,'その他 2')}（${e(S.p2)}）</td>`,
+ `<th class="o">預り金</th><td class="r">${S.dep===''?'円':yen(num(S.dep))}</td>`,`<th class="o">支払金</th><td class="r">${yen(c.paid)}</td>`,`<th class="o">お釣り</th><td class="r">${c.rest<0?'要確認':yen(c.rest)}</td>`][i]}</tr>`;
+ const L=[...S.legs];while(L.length<2)L.push(leg());const lh=48/L.length/2;
+ $('fit').innerHTML=`<div class="a4"><div><table><tr ${h(8)}><th class="b t">サービス実施記録</th></tr></table>
+ <table><colgroup><col style="width:10%"><col style="width:23%"><col style="width:10%"><col style="width:22%"><col style="width:9%"><col></colgroup>
+ <tr ${h(7.5)}><th>事業所名</th><td>株式会社ともなり 各務原支所</td><th>介助者 氏名</th><td>${e(S.helper)}${c.n>1?'<br>'+e(S.helper2):''}</td><th>予定変更</th><td>${S.change}</td></tr>
+ <tr ${h(7.5)}><th>お名前</th><td colspan="3">${e(S.user)}　様</td><td colspan="2">${S.change==='有'?e(S.changeText):''}</td></tr>
+ <tr ${h(7.5)}><th>実施日時</th><td colspan="3">${ds}　　${e(S.start)||'　　：　　'} 〜 ${e(S.end)||'　　：　　'}</td><td colspan="2">身体介護：${S.body||'未選択'}　従事者：${S.staff}</td></tr>
+ <tr ${h(7.5)}><th>支援時間</th><td class="r">${c.m} 分</td><th>支援外時間</th><td class="r">${num(S.off)} 分</td><td colspan="2">時間帯の加算：${c.zn[0]}${c.cross?'（またぎ・要確認）':''}</td></tr></table>
+ <table><colgroup><col style="width:9%"><col style="width:10%"><col style="width:43%"><col style="width:7%"><col></colgroup>${[...keys,'その他'].map(row).join('')}</table>
+ <table><colgroup><col><col style="width:22%"></colgroup>${L.map(l=>`<tr ${h(lh)}><td><span class="k">出発場所</span>${[l.from,l.via,l.to].filter(Boolean).map(e).join('　→　')}</td><td rowspan="2"><span class="k">移動手段</span>${l.way.map(e).join('、')}</td></tr><tr ${h(lh)}><td><span class="k">滞在場所・時間</span>${e(l.stay)}　${l.s||l.e?e(l.s)+' 〜 '+e(l.e):''}</td></tr>`).join('')}</table>
+ <table><colgroup><col style="width:14%"><col></colgroup><tr ${h(26)}><th class="b">記録（様子など）</th><td id="plog" style="white-space:pre-wrap">${e(S.log)}</td></tr><tr ${h(8)}><th style="background:#dfe8d5">その他</th><td>${e(S.etc)}</td></tr>
+ <tr ${h(14)}><th>確認サイン</th><td>${S.signer==='サインできない'?'サインなし（理由：'+e(S.noreason)+'）':`<span style="display:flex;align-items:center;gap:6mm">${S.signer}${S.sig?`<img alt="サイン" src="${S.sig}">`:''}</span>`}</td></tr>
+ <tr ${h(6)}><td colspan="2" style="font-size:3mm">※介助者には守秘義務があります。この日誌は適正に管理し、業務以外に使用することはありません。</td></tr></table></div></div>`;
+ // 文字が多いときは、記録の欄 → 全体の順に少しずつ小さくして1枚に収める
+ const pg=$('fit').firstChild,box=pg.firstChild,mm=pg.offsetWidth/297;if(!mm)return;const over=()=>box.offsetHeight>194*mm;
+ for(let z=3.5;over()&&z>2.8;)$('plog').style.fontSize=(z-=.1)+'mm';for(let z=3.5;over()&&z>2.8;)pg.style.fontSize=(z-=.1)+'mm';
+ $('n-fit').textContent=over()?'文字が多く、A4の1枚に収まっていません。「様子」の文を短くしてください。':'';scale()}
+let big=false;
+function scale(){const pg=$('fit').firstChild;if(!pg||!pg.offsetWidth)return;const k=big?1:$('sheet').clientWidth/pg.offsetWidth;pg.style.transform=`scale(${k})`;$('fit').style.width=big?pg.offsetWidth+'px':'';$('fit').style.height=pg.offsetHeight*k+'px'}
+new ResizeObserver(()=>scale()).observe($('sheet'));
+const lib=u=>new Promise((ok,ng)=>{const t=document.createElement('script');t.src=u;t.onload=ok;t.onerror=ng;document.head.append(t)});
+async function makePdf(){let cl;const C='https://cdnjs.cloudflare.com/ajax/libs/';try{if(!window.html2canvas)await lib(G?'html2canvas.min.js':C+'html2canvas/1.4.1/html2canvas.min.js');if(!window.jspdf)await lib(G?'jspdf.umd.min.js':C+'jspdf/2.5.1/jspdf.umd.min.js');await document.fonts.ready;
+  cl=$('fit').firstChild.cloneNode(true);cl.style.transform='none';cl.style.position='absolute';cl.style.left='0';cl.style.top='-3000px';document.body.append(cl);
+  const cv=await html2canvas(cl,{scale:2.6,backgroundColor:'#fff',logging:false}),p=new jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});p.addImage(cv.toDataURL('image/jpeg',.93),'JPEG',0,0,297,210);return p}finally{cl?.remove()}}
+async function pdf(){const m=$('pmsg'),b=$('pdf');b.disabled=true;m.textContent='PDFを作っています…';
+ try{const dl=G?null:await window.claude?.use?.('downloads');if(!dl&&!G){m.textContent='この開き方ではPDFを保存できません。Claudeの画面から開いてください。';return}
+  const p=await makePdf(),filename=`サービス実施記録_${S.id||S.date.replace(/-/g,'')}_${S.user||'未選択'}.pdf`;
+  if(G)p.save(filename);else await dl.save({filename,data:p.output('blob')});m.textContent='PDFを保存しました。印刷は「A4・横・実際のサイズ（100%）」で行ってください。'}
+ catch(x){m.textContent='PDFを保存できませんでした。もう一度押してください。'}finally{b.disabled=false}}
+function upd(){const c=calc(),miss=missing(c);
+ qa('#steps button').forEach((b,i)=>i===S.step?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current'));
+ qa('#form>section').forEach((s,i)=>s.hidden=i!==S.step);$('paper').hidden=S.step!==4;$('prev').disabled=!S.step;$('next').disabled=S.step===4;
+ qa('[data-one]').forEach(g=>[...g.children].forEach(b=>b.setAttribute('aria-pressed',S[g.dataset.one]===b.dataset.v)));
+ qa('[data-many]').forEach(g=>[...g.children].forEach(b=>b.setAttribute('aria-pressed',S[g.dataset.many].includes(b.dataset.v))));
+ qa('[data-way]').forEach(b=>b.setAttribute('aria-pressed',S.legs[b.dataset.way].way.includes(b.dataset.v)));
+ $('h2box').hidden=S.staff!=='2人';$('cbox').hidden=S.change!=='有';$('sigbox').hidden=S.signer==='サインできない';$('nosign').hidden=!$('sigbox').hidden;$('sigimg').hidden=!S.sig;if(S.sig)$('sigimg').src=S.sig;$('sigopen').textContent=S.sig?'サインをもらい直す':'サインをもらう';$('n-sig').textContent=S.sig&&S.sigFor!==sigKey()?'サインの後に内容が変わりました。もう一度サインをもらってください。':'';
+ $('min').textContent=c.m+'分';const nx=c.m<30?30:(Math.floor(c.m/30)+1)*30;
+ $('feeline').textContent=c.m&&S.body?`料金の目安 ${yen(c.tot)}（次の料金区分は${nx}分から）`:'時刻と身体介護の区分を入れると、料金の目安が出ます';
+ $('n-time').textContent=S.start&&S.end&&!c.ok?'終了が開始より後になるように直してください。日をまたぐ利用は原則対象外です（要綱 第3条）。':c.cross?'早朝・夜間・深夜の時間帯をまたいでいます。加算の付け方は市に要確認です。':'';
+ $('n-care').textContent=S.body==='伴わない'&&S.care.some(x=>/トイレ|パット|オムツ|食事介助\/食事介助|移乗/.test(x))?'身体にふれる介助が選ばれていますが、区分は「身体介護を伴わない」です。支給決定の内容を確かめてください。':'';
+ $('n-risk').textContent=[S.risk.includes('通院')&&'通院：介護給付費の通院介助が使える場合は、原則対象外です。',S.risk.includes('通勤・仕事')&&'通勤・仕事：経済活動の外出は、原則対象外です。',S.risk.includes('通年かつ長期')&&'通年かつ長期の外出は、原則対象外です。'].filter(Boolean).join(' ')+(S.risk.length?'（要綱 第3条第2項）':'');
+ $('n-car').textContent=hasWay('福祉有償運送')?'乗車中を支援時間に入れてよいかは、市に要確認です。入れない場合は「時間」の画面で支援外時間に入れてください。運賃は一般社団法人の請求です。':'';
+ $('paid').textContent='支払金 '+yen(c.paid);$('change').textContent=c.rest<0?'—':yen(c.rest);$('n-money').textContent=c.rest<0?`支払金が預り金より${yen(-c.rest)}多くなっています。金額を確かめてください。`:'';
+ $('miss').innerHTML=miss.length?miss.map(([s,t])=>`<button data-go="${s}">${t}（${STEPS[s]}へ）</button>`).join(''):'<p style="margin:0">入力もれはありません。</p>';
+ $('fee').innerHTML=[[`基本（${c.m}分・身体介護を${S.body||'未選択'}）`,yen(c.b)],[`時間帯の加算（${c.zn[0]}）`,yen(c.one-c.b)],['従事者の人数',c.n+'人'],['合計',yen(c.tot)],['市への請求',yen(c.tot-c.self)],[`利用者負担（${c.rate}%）`,yen(c.self)]].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+ $('sum').textContent=`支援 ${c.m}分 ｜ 残り ${miss.length}項目`;sheet(c);window.claude?.hot?.snapshot(()=>S);if(G){const same=isSaved();$('done').disabled=busy||same;$('done').textContent=busy?'保存しています…':same?'保存済みです':S.id?'直した内容を保存':'この内容で完了';keep(same)}}
+function lists(){$('addleg').hidden=S.legs.length>3;
+ $('legs').innerHTML=S.legs.map((l,i)=>{const f=(k,t,y='text')=>`<label>${t}<input type="${y}" id="leg${i}${k}" data-l="${i}" data-f="${k}" value="${esc(l[k])}"></label>`;
+ return`<div class="leg"><div><b>移動 ${i+1}</b>${S.legs.length>1?`<button data-dl="${i}">消す</button>`:''}</div><div class="two">${f('from','出発場所')}${f('to','到着場所')}</div>${f('via','経由（あれば）')}${f('stay','滞在場所')}<div class="two">${f('s','滞在 開始','time')}${f('e','滞在 終了','time')}</div><h3>移動手段</h3><div class="chips">${WAY.map(w=>`<button data-way="${i}" data-v="${w}">${w}</button>`).join('')}</div></div>`}).join('');
+ $('pays').innerHTML=S.pays.map((p,i)=>`<div class="pay"><input id="pt${i}" aria-label="内容" placeholder="内容" data-p="${i}" data-f="t" value="${esc(p.t)}"><input id="py${i}" type="number" inputmode="numeric" min="0" aria-label="金額（円）" placeholder="円" data-p="${i}" data-f="y" value="${esc(p.y)}"><button data-dp="${i}" aria-label="この支払いを消す">✕</button></div>`).join('')}
+function fill(){qa('[data-k]').forEach(e=>e.value=S[e.dataset.k]);lists();upd()}
+$('pdf').addEventListener('click',pdf);$('zoom').addEventListener('click',()=>{big=!big;$('zoom').textContent=big?'全体を見る':'大きく見る';scale()});
+const cv=$('sig'),cx=cv.getContext('2d');let pen=false,ink=[];
+function drawSig(){const w=cv.clientWidth,h=cv.clientHeight;cv.width=w*2;cv.height=h*2;stroke(cx,2,0,0);$('sok').disabled=!ink.some(l=>l.length>1)}
+function stroke(c,k,ox,oy){c.setTransform(k,0,0,k,-ox*k,-oy*k);c.lineWidth=3;c.lineCap=c.lineJoin='round';c.strokeStyle='#111';for(const l of ink){c.beginPath();l.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.stroke()}}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();pen=true;cv.setPointerCapture(e.pointerId);ink.push([[e.offsetX,e.offsetY]])});
+cv.addEventListener('pointermove',e=>{if(pen){ink.at(-1).push([e.offsetX,e.offsetY]);drawSig()}});
+for(const t of['pointerup','pointercancel'])cv.addEventListener(t,()=>{pen=false});
+new ResizeObserver(()=>{if($('sd').open)drawSig()}).observe(cv);
+// 書いた部分だけを切り出して、様式の欄に大きく入るようにする
+function cropSig(){const p=ink.flat(),x=p.map(a=>a[0]),y=p.map(a=>a[1]),l=Math.min(...x)-6,t=Math.min(...y)-6,w=Math.max(...x)-l+6,h=Math.max(...y)-t+6,k=Math.min(2,900/w),c=document.createElement('canvas');c.width=w*k;c.height=h*k;stroke(c.getContext('2d'),k,l,t);return c.toDataURL()}
+const sigKey=()=>JSON.stringify([S.user,S.date,S.start,S.end,S.off,S.care,S.careOther,S.dep,S.pays]);
+function openSig(){const c=calc();$('sinfo').innerHTML=[['日時',`${S.date.replace(/-/g,'/')}　${S.start}〜${S.end}`],['支援時間',c.m+'分'],['支援内容',[...S.care.map(x=>x.replace('/','：')),S.careOther].filter(Boolean).join('、')||'—'],...(S.dep!==''||c.paid?[['お金',`預り ${yen(num(S.dep))}　支払 ${yen(c.paid)}　お釣り ${c.rest<0?'要確認':yen(c.rest)}`]]:[])].map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('');ink=[];$('sd').showModal();drawSig()}
+const go=n=>{S.step=Math.min(4,Math.max(0,n));$('msg').textContent='';upd();scrollTo(0,0)};
+const tog=(a,v)=>a.includes(v)?a.filter(x=>x!==v):[...a,v];
+$('steps').innerHTML=STEPS.map((s,i)=>`<button data-go="${i}">${s}</button>`).join('');
+const opts=()=>{$('user').innerHTML='<option value="">選ぶ</option>'+Object.keys(USERS).map(u=>`<option>${esc(u)}</option>`).join('');
+$('helper').innerHTML=$('helper2').innerHTML='<option value="">選ぶ</option>'+HELPERS.map(u=>`<option>${esc(u)}</option>`).join('')};opts();
+$('care').innerHTML=Object.entries(CARE).map(([k,v])=>`<h3>${k}</h3><div class="chips" data-many="care">${v.map(o=>`<button data-v="${k}/${o}">${o}</button>`).join('')}</div>`).join('');
+qa('[data-one],[data-many]').forEach(g=>{const o=OPT[g.dataset.one||g.dataset.many];if(o)g.innerHTML=o.map(v=>`<button data-v="${v}">${v}</button>`).join('')});
+$('tpl').innerHTML=TPL.map(t=>`<button data-tpl="${t}">${t}</button>`).join('');
+document.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(d.k){S[d.k]=t.value;if(d.k==='user'&&USERS[t.value])S.body=USERS[t.value].body}else if(d.l)S.legs[d.l][d.f]=t.value;else if(d.p)S.pays[d.p][d.f]=t.value;else return;$('msg').textContent='';upd()});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,g=b.parentElement.dataset;
+ if(d.go)return go(+d.go);if(d.now){const n=new Date;S[d.now]=pad(n.getHours())+':'+pad(n.getMinutes());if(d.now==='start')S.date=today();return fill()}
+ if(d.way)S.legs[d.way].way=tog(S.legs[d.way].way,d.v);else if(g.one)S[g.one]=d.v;else if(g.many)S[g.many]=tog(S[g.many],d.v);
+ else if(d.dl){S.legs.splice(d.dl,1);lists()}else if(d.dp){S.pays.splice(d.dp,1);if(!S.pays.length)S.pays.push({t:'',y:''});lists()}
+ else if(d.tpl){S.log+=(S.log&&!/\s$/.test(S.log)?'\n':'')+d.tpl;$('log').value=S.log}
+ else if(b.id==='addleg'){const l=leg();l.from=S.legs.at(-1)?.to||'';S.legs.push(l);lists()}else if(b.id==='addpay'){S.pays.push({t:'',y:''});lists()}
+ else if(b.id==='sigopen')return openSig();else if(b.id==='sback')return $('sd').close();else if(b.id==='sigclr'){ink=[];return drawSig()}else if(b.id==='sok'){S.sig=cropSig();S.sigFor=sigKey();S.sigAt=String(Date.now());$('sd').close()}
+ else if(b.id==='list')return openList();else if(b.id==='rback')return $('rd').close();else if(b.id==='menu'){$('mttl').textContent=`${WHO}（${UID}）`;return $('md').showModal()}else if(b.id==='mback')return $('md').close();else if(b.id==='mpw')return openPw(false);else if(b.id==='cback')return $('cd').close();else if(b.id==='mout')return logout();
+ else if(b.id==='madm'||b.id==='kadm')return openAdmin();else if(b.id==='gback')return $('gd').close();else if(b.id==='aback')return closeAdmin();else if(d.tab)return tab(d.tab);else if(d.am)return acc(d.am,d.id,b);else if(d.arec)return openRec(d.arec,true);else if(d.apdf)return adminPdf(d.apdf,b);
+ else if(b.id==='print'||b.id==='oprint')return printIt();
+ else if(b.form&&['kf','cf','gf'].includes(b.form.id))return;else if(b.id==='osave'){$('od').close();return pdf()}else if(b.id==='oback')return $('od').close();else if(b.id==='onew'){$('od').close();return fresh()}else if(d.rec)return openRec(d.rec);else if(b.id==='prev')return go(S.step-1);else if(b.id==='next')return go(S.step+1);
+ else if(b.id==='clear'&&G){if(b.textContent==='新しく入力'){b.textContent='本当に消す';setTimeout(()=>b.textContent='新しく入力',4000);return}b.textContent='新しく入力';return fresh()}
+ else if(b.id==='clear'){const toBlank=b.textContent!=='見本に戻す';S=toBlank?blank():sample();noPhotos();b.textContent=toBlank?'見本に戻す':'空にして入力';fill();return go(0)}
+ else if(b.id==='done')return done();
+ upd()});
+$('photo').addEventListener('change',async e=>{for(const f of e.target.files)try{const im=await createImageBitmap(f),k=Math.min(1,1200/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);const u=c.toDataURL('image/jpeg',.8);photos.push(u);const i=new Image;i.src=u;i.alt='レシートの写真';$('photos').append(i);upd()}catch{$('n-money').textContent='この写真は読み込めませんでした。'}e.target.value=''});
+function noPhotos(){photos=[];$('photos').innerHTML='';$('photo').value=''}
+function fresh(){noPhotos();if(S.byAdmin){if(K){go(0);init().catch(()=>{});return}S=blank();fill();go(0);login('');return}if(UID&&lastD)call('draft').catch(()=>{});S=blank();S.helper=ME;fill();go(0)}
+let ME='',busy=false,saved='';
+// 保存した内容と同じあいだは、もう一度保存できないようにする
+const snap=()=>{const{step,token,id,ver,byAdmin,at,...d}=S;return JSON.stringify(d)},isSaved=()=>!!S.id&&saved===snap()&&!photos.length;
+// 途中の入力：この端末とスプレッドシートの両方に残す（別の端末でも続きから入れる）
+let tmr=0,lastD='';
+function keep(same){if(!UID||S.byAdmin)return;const d=JSON.stringify(S);if(same||!(S.user||S.start||S.log)){clearTimeout(tmr);lastD='';try{localStorage.removeItem(DK+UID)}catch{}return}
+ if(d===lastD)return;lastD=d;try{localStorage.setItem(DK+UID,JSON.stringify({...S,at:Date.now()}))}catch{}clearTimeout(tmr);tmr=setTimeout(push,2500)}
+async function push(opt){clearTimeout(tmr);tmr=0;const d=lastD,u=UID;if(!d||!K||busy)return;try{await call('draft',{rec:{...JSON.parse(d),at:Date.now()}},K,opt);if(lastD===d)localStorage.removeItem(DK+u)}catch{}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&tmr)push({keepalive:true})});
+async function done(){const m=$('msg'),n=missing(calc()).length;if(busy||(G&&isSaved()))return;
+ if(n){m.textContent=`あと${n}項目あります。上の赤い項目を押すと、その画面に移ります。`;return}
+ if(!G){m.textContent='完了しました。試作版なので保存はされていません。下の「A4のPDFを作る」で印刷用にできます。';return}
+ busy=true;clearTimeout(tmr);upd();m.textContent='';const sent=snap();
+ try{let p='';try{p=(await makePdf()).output('datauristring').split(',').pop()}catch{}
+  const r=await run('save',{rec:S,files:{pdf:p,photos}},S.byAdmin?A:K);S.id=r.id;S.ver=r.ver;S.token=blank().token;saved=sent;noPhotos();
+  $('otxt').textContent=`記録番号 ${r.id}${r.ver>1?'（'+r.ver+'版）':''}`+(r.pdf?'':'　PDFを残せなかったので、下のボタンで保存してください。');$('od').showModal()}
+ catch(x){m.textContent='保存できませんでした。入力は残っています。（'+em(x)+'）'}finally{busy=false;upd()}}
+async function openList(){$('rl').textContent='読み込み中…';$('rd').showModal();try{const l=await run('list');$('rl').innerHTML=l.map(r=>`<button data-rec="${esc(r.id)}">${esc(r.date)}　${esc(r.start)}〜${esc(r.end)}<br>${esc(r.user)}　${esc(r.helper)}${+r.ver>1?'　'+(+r.ver)+'版':''}</button>`).join('')||'まだ記録がありません。'}catch(x){$('rl').textContent='読み込めませんでした。（'+em(x)+'）'}}
+async function openRec(id,adm){$('rl').textContent='読み込み中…';try{const r=await run('get',{id},adm?A:K);noPhotos();S={...blank(),...r,token:blank().token,byAdmin:!!adm,step:4};saved=snap();fill();for(const i of['rd','ad','md','kd'])if($(i).open)$(i).close();scrollTo(0,0)}catch(x){$(adm?'n-ad':'rl').textContent='開けませんでした。（'+em(x)+'）'}}
+let WHO='';
+async function boot(){for(const i of['list','menu','print'])$(i).hidden=false;$('clear').textContent='新しく入力';$('hp').textContent='ログインしてください';S=blank();fill();
+ for(const i of['kd','cd'])$(i).addEventListener('cancel',e=>{if(i==='kd'||$('cback').hidden)e.preventDefault()});
+ try{$('lid').value=localStorage.getItem('ido-emp')||'';K=sessionStorage.getItem('ido-k')||''}catch{}
+ login('');if(K){$('n-pin').textContent='確かめています…';try{await init();$('kd').close()}catch{}}}
+function login(m){for(const d of document.querySelectorAll('dialog[open]'))d.close();$('n-pin').textContent=m;$('lpw').value='';$('kd').showModal()}
+$('kf').addEventListener('submit',async e=>{e.preventDefault();const m=$('n-pin'),emp=$('lid').value.trim().padStart(3,'0'),pin=$('lpw').value;if(!/^\d{3}$/.test(emp)||!/^\d{4}$/.test(pin)){m.textContent='社員番号（3桁）と、4桁のPINを入れてください。';return}
+ $('kok').disabled=true;m.textContent='確かめています…';try{const r=await call('login',{emp,pin},'');setK(r.token);try{localStorage.setItem('ido-emp',emp)}catch{}if(r.change)openPw(true);else{await init();$('kd').close()}m.textContent=''}catch(x){m.textContent=em(x)}finally{$('lpw').value='';$('kok').disabled=false}});
+let forced=false;
+function openPw(f){forced=f;$('cback').hidden=f;$('cttl').textContent=f?'ご自分のPINを決めてください':'PINを変える';$('cexp').textContent=(f?'仮PINで入りました。ご自分のPINを決めるまで、入力には進めません。':'')+'数字4桁です。0000や1234のような番号、誕生日や銀行の暗証番号は避けてください。';$('cobox').firstChild.textContent=f?'仮PIN（管理者から伝えられた4桁）':'今のPIN（4桁）';$('n-cd').textContent='';$('cf').reset();if(!$('cd').open)$('cd').showModal()}
+$('cf').addEventListener('submit',async e=>{e.preventDefault();const m=$('n-cd'),n=$('cnpw').value;if(![$('copw').value,n].every(v=>/^\d{4}$/.test(v))){m.textContent='PINは数字4桁で入れてください。';return}if(n!==$('crpw').value){m.textContent='新しいPINが、2回で一致しません。';return}
+ $('cok').disabled=true;m.textContent='変えています…';try{await run('changePin',{old:$('copw').value,pin:n});if(forced)await init();$('cf').reset();for(const i of['cd','md','kd'])if($(i).open)$(i).close()}catch(x){m.textContent=em(x)}finally{$('cok').disabled=false}});
+async function logout(){const k=K;if(tmr)await push();call('logout',{},k).catch(()=>{});closeAdmin();setK('');UID=WHO=ME=lastD='';noPhotos();S=blank();fill();go(0);$('hp').textContent='ログインしてください';login('ログアウトしました。')}
+async function init(){const r=await run('init'),same=UID===r.emp;for(const k in USERS)delete USERS[k];Object.assign(USERS,r.users);HELPERS.splice(0,99,...r.helpers);UID=r.emp;WHO=ME=r.me;opts();
+ let old=false;if(!same||S.byAdmin){let d=null;try{d=JSON.parse(localStorage.getItem(DK+UID))}catch{}if(!d||(r.draft&&r.draft.at>d.at))d=r.draft;old=d?.legs&&(d.user||d.start||d.log);noPhotos();S=old?{...blank(),...d}:{...blank(),helper:ME};delete S.at;lastD=''}
+ fill();$('hp').textContent=`株式会社ともなり　各務原支所｜${WHO}（${UID}）${old?'｜途中の入力を戻しました':''}`}
+// ───── 管理者メニュー
+function openAdmin(m){if(A&&!m){showAdmin();return}$('n-gd').textContent=m||'';$('gpw').value='';if(!$('gd').open)$('gd').showModal()}
+$('gf').addEventListener('submit',async e=>{e.preventDefault();const m=$('n-gd'),pin=$('gpw').value;if(!/^\d{6}$/.test(pin)){m.textContent='6桁の数字を入れてください。';return}
+ $('gok').disabled=true;m.textContent='確かめています…';try{A=(await call('adminLogin',{pin},'')).token;$('gd').close();showAdmin()}catch(x){m.textContent=em(x)}finally{$('gpw').value='';$('gok').disabled=false}});
+function closeAdmin(){if(A)call('logout',{},A).catch(()=>{});A='';$('newpw').textContent=$('al').textContent='';if($('ad').open)$('ad').close()}
+let TAB='staff';
+function showAdmin(){if(!$('ad').open)$('ad').showModal();if(!$('ym').value)$('ym').value=today().slice(0,7);tab(TAB)}
+async function tab(t,keepPin){TAB=t;const al=$('al');qa('#atab button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));$('ymbox').hidden=t!=='month';$('n-ad').textContent='';if(!keepPin)$('newpw').textContent='';al.textContent='読み込み中…';
+ try{if(t==='staff'){const l=await run('adminStaff',{},A);al.innerHTML='<p class="hint" style="margin:0 0 8px">社員の追加・停止は、スプレッドシートの「社員」シートで行います。</p>'+(l.map(a=>`<div><b>${esc(a.name)}</b>　社員番号 ${esc(a.emp)}<br><span class="hint">${a.lock?'ロック中':a.temp?'仮PIN（本人の設定待ち）':a.set?'PIN設定済み':'PINはまだありません'}${a.last?'　最終ログイン '+esc(a.last):''}</span><div class="chips"><button data-am="adminReset" data-id="${esc(a.emp)}">${a.set?'PINを強制解除（仮PINを発行）':'仮PINを発行'}</button>${a.lock?`<button data-am="adminUnlock" data-id="${esc(a.emp)}">ロック解除</button>`:''}</div></div>`).join('')||'社員がまだいません。')}
+  else if(t==='rec'){const l=await run('list',{},A);al.innerHTML=l.map(r=>`<div><b>${esc(r.date)}　${esc(r.start)}〜${esc(r.end)}</b>　${esc(r.user)}<br><span class="hint">${esc(r.id)}　${esc(r.helper)}${+r.ver>1?'　'+(+r.ver)+'版':''}${r.chk?'　要確認あり':''}</span><div class="chips"><button data-arec="${esc(r.id)}">開いて直す</button>${r.pdf?`<button data-apdf="${esc(r.id)}">PDF</button>`:''}</div></div>`).join('')||'まだ記録がありません。'}
+  else{const l=await run('adminMonth',{ym:$('ym').value},A);al.innerHTML='<div class="scroll" style="border:0;overflow-x:auto"><table>'+l.map((r,i)=>'<tr>'+r.map(c=>`<${i?'td':'th'}>${esc(typeof c==='number'?c.toLocaleString('ja-JP'):c)}</${i?'td':'th'}>`).join('')+'</tr>').join('')+'</table></div><p class="hint">料金は仮の計算です。請求の前に、単価と加算を市に確認してください。</p>'}}
+ catch(x){al.textContent='';$('n-ad').textContent=em(x)}}
+$('ym').addEventListener('change',()=>tab('month'));
+async function acc(mode,id,b){if(!b.dataset.sure){const t=b.textContent;b.dataset.sure=1;b.textContent='もう一度押すと実行します';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent=t}},4000);return}
+ b.disabled=true;$('n-ad').textContent=$('newpw').textContent='';try{const r=await run(mode,{emp:id},A);if(r.pin)$('newpw').innerHTML=`${esc(r.name)}さん（${esc(id)}）の仮PIN：<b>${esc(r.pin)}</b><br>前のPINは使えなくなりました。本人に直接伝えてください。この番号は、もう一度は出せません。`;await tab('staff',true);$('ad').scrollTop=0}catch(x){$('n-ad').textContent=em(x);b.disabled=false}}
+async function adminPdf(id,b){b.disabled=true;$('n-ad').textContent='';try{const t=atob(await run('pdf',{id},A)),u=URL.createObjectURL(new Blob([Uint8Array.from(t,c=>c.charCodeAt(0))],{type:'application/pdf'})),a=document.createElement('a');a.href=u;a.download=`サービス実施記録_${id}.pdf`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}catch(x){$('n-ad').textContent=em(x)}finally{b.disabled=false}}
+const printIt=()=>{if($('od').open)$('od').close();S.step=4;upd();requestAnimationFrame(()=>window.print())};
+const start=d=>{S=d?.legs?{...blank(),...d}:sample();if(!S.user)$('clear').textContent='見本に戻す';fill()};
+if(G)boot();else window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}</script></body></html>
