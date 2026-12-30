@@ -15,7 +15,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "BIZ UDPGothic","Hiragino Sans",Meiryo,sans-serif;overflow-x:clip;padding-bottom:96px}
 button,input,select,textarea{font:inherit;color:inherit}
 input,select,textarea{width:100%;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
-textarea{min-height:110px;display:block}
+textarea{min-height:110px;display:block}select:disabled{opacity:1;background:var(--soft);appearance:none;-webkit-appearance:none;font-weight:700}
 button{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer}
 :focus-visible{outline:3px solid #f08a3c;outline-offset:2px}
 h2{font-size:22px;line-height:1.3;margin:0 0 16px}h3{font-size:16px;margin:24px 0 8px}
@@ -49,7 +49,7 @@ main{padding:20px max(16px,4vw);max-width:640px;margin:auto}
 
 <section><h2>いつ・だれを</h2>
 <div class="two"><label>利用者（番号で選ぶ）<select id="user" data-k="user"></select></label>
-<label>介助者<select id="helper" data-k="helper"></select></label></div>
+<label id="hlabel">介助者<select id="helper" data-k="helper"></select></label></div>
 <h3>市の対象外かもしれない外出（当てはまるときだけ）</h3><p class="hint" style="margin:0 0 8px">普通の外出なら、押さずに次へ進んでください。途中で行き先が変わったときも、当てはまれば選びます。</p><div class="chips" data-many="risk"></div>
 <p class="note" id="n-risk" role="status"></p>
 <h3>実施日と時刻</h3>
@@ -246,7 +246,7 @@ function lists(){$('addleg').hidden=S.legs.length>3;
  $('legs').innerHTML=S.legs.map((l,i)=>{const f=(k,t,y='text')=>`<label>${t}<input type="${y}" id="leg${i}${k}" data-l="${i}" data-f="${k}" value="${esc(l[k])}"></label>`;
  return`<div class="leg"><div><b>移動 ${i+1}</b>${S.legs.length>1?`<button data-dl="${i}">消す</button>`:''}</div><div class="two">${f('from','出発場所')}${f('to','到着場所')}</div>${f('via','経由（あれば）')}${f('stay','滞在場所')}<div class="two">${f('s','滞在 開始','time')}${f('e','滞在 終了','time')}</div><h3>移動手段</h3><div class="chips">${WAY.map(w=>`<button data-way="${i}" data-v="${w}">${w}</button>`).join('')}</div></div>`}).join('');
  $('pays').innerHTML=S.pays.map((p,i)=>`<div class="pay"><input id="pt${i}" aria-label="内容" placeholder="内容" data-p="${i}" data-f="t" value="${esc(p.t)}"><input id="py${i}" type="number" inputmode="numeric" min="0" aria-label="金額（円）" placeholder="円" data-p="${i}" data-f="y" value="${esc(p.y)}"><button data-dp="${i}" aria-label="この支払いを消す">✕</button></div>`).join('')}
-function fill(){qa('[data-k]').forEach(e=>e.value=S[e.dataset.k]);lists();upd()}
+function fill(){if(G){if(!S.byAdmin&&!S.id&&ME)S.helper=ME;$('helper').disabled=!S.byAdmin;$('hlabel').firstChild.textContent=S.byAdmin?'介助者':'介助者（ログイン中の人）'}qa('[data-k]').forEach(e=>e.value=S[e.dataset.k]);lists();upd()}
 $('pdf').addEventListener('click',pdf);$('zoom').addEventListener('click',()=>{big=!big;$('zoom').textContent=big?'全体を見る':'大きく見る';scale()});
 const cv=$('sig'),cx=cv.getContext('2d');let pen=false,ink=[];
 function drawSig(){const w=cv.clientWidth,h=cv.clientHeight;cv.width=w*2;cv.height=h*2;stroke(cx,2,0,0);$('sok').disabled=!ink.some(l=>l.length>1)}
