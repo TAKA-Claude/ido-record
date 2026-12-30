@@ -79,7 +79,7 @@ main{padding:20px max(16px,4vw);max-width:640px;margin:auto}
 
 <section><h2>行き先とお金</h2>
 <style>.leg{border-top:2px solid var(--blue);padding:12px 0 20px}.leg>div:first-child{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.leg label{margin-top:10px}
-.pay{display:grid;grid-template-columns:minmax(0,1fr) 7em 44px;gap:8px;margin-bottom:8px}.pay button{padding:0}
+.pay{display:grid;grid-template-columns:minmax(0,1fr) 6.5em auto;gap:8px;margin-bottom:8px}.pay button{padding:0 12px;white-space:nowrap}
 #money{background:var(--peach);border-radius:8px;padding:16px;margin-top:8px}#chg{display:flex;justify-content:space-between;align-items:baseline;margin-top:12px}#chg b{font-size:30px}
 #photos{display:flex;gap:8px;flex-wrap:wrap}#photos img{width:88px;height:88px;object-fit:cover;border-radius:8px;margin-top:8px}</style>
 <div id="legs"></div><button id="addleg">＋ 移動を足す（4つまで）</button>
@@ -155,7 +155,7 @@ main{padding:20px max(16px,4vw);max-width:640px;margin:auto}
 const $=i=>document.getElementById(i),qa=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),yen=n=>n.toLocaleString('ja-JP')+'円';
 const pad=n=>String(n).padStart(2,'0'),today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
-const VER='第8版 2026-12-30'; // 画面を直したら、ここの版と日付を必ず上げる
+const VER='第9版 2026-12-30'; // 画面を直したら、ここの版と日付を必ず上げる
 qa('.ver').forEach(e=>e.textContent=VER);
 const STEPS=['時間','支援','行き先','様子','確認'];
 // 見本の利用者：body=身体介護の区分、rate=利用者負担の割合(%)
@@ -248,7 +248,7 @@ function upd(){const c=calc(),miss=missing(c);
 function lists(){$('addleg').hidden=S.legs.length>3;
  $('legs').innerHTML=S.legs.map((l,i)=>{const f=(k,t,y='text')=>`<label>${t}<input type="${y}" id="leg${i}${k}" data-l="${i}" data-f="${k}" value="${esc(l[k])}"></label>`;
  return`<div class="leg"><div><b>移動 ${i+1}</b>${S.legs.length>1?`<button data-dl="${i}">消す</button>`:''}</div><div class="two">${f('from','出発場所')}${f('to','到着場所')}</div>${f('via','経由（あれば）')}${f('stay','滞在場所')}<div class="two">${f('s','滞在 開始','time')}${f('e','滞在 終了','time')}</div><h3>移動手段</h3><div class="chips">${WAY.map(w=>`<button data-way="${i}" data-v="${w}">${w}</button>`).join('')}</div></div>`}).join('');
- $('pays').innerHTML=S.pays.map((p,i)=>`<div class="pay"><input id="pt${i}" aria-label="内容" placeholder="内容" data-p="${i}" data-f="t" value="${esc(p.t)}"><input id="py${i}" type="number" inputmode="numeric" min="0" aria-label="金額（円）" placeholder="円" data-p="${i}" data-f="y" value="${esc(p.y)}"><button data-dp="${i}" aria-label="この支払いを消す">✕</button></div>`).join('')}
+ $('pays').innerHTML=S.pays.map((p,i)=>`<div class="pay"><input id="pt${i}" aria-label="内容" placeholder="内容" data-p="${i}" data-f="t" value="${esc(p.t)}"><input id="py${i}" type="number" inputmode="numeric" min="0" aria-label="金額（円）" placeholder="円" data-p="${i}" data-f="y" value="${esc(p.y)}"><button data-dp="${i}" aria-label="この支払いを削除">削除</button></div>`).join('')}
 function fill(){if(G){if(!S.byAdmin&&!S.id&&ME)S.helper=ME;$('helper').disabled=!S.byAdmin;$('hlabel').firstChild.textContent=S.byAdmin?'介助者':'介助者（ログイン中の人）'}qa('[data-k]').forEach(e=>e.value=S[e.dataset.k]);lists();upd()}
 $('pdf').addEventListener('click',pdf);$('zoom').addEventListener('click',()=>{big=!big;$('zoom').textContent=big?'全体を見る':'大きく見る';scale()});
 const cv=$('sig'),cx=cv.getContext('2d');let pen=false,ink=[];
